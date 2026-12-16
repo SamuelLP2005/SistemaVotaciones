@@ -1,7 +1,7 @@
 # Sistema de Votaciones - API REST
 
 API RESTful para gestionar votantes, candidatos y votos, con estadísticas de los resultados.
-Desarrollada con **FastAPI**, **SQLAlchemy** y **MySQL**.
+Desarrollada con **FastAPI**, **SQLAlchemy** y **MySQL**, con autenticación **JWT**.
 
 ## Requisitos
 
@@ -67,11 +67,36 @@ La API queda disponible en `http://127.0.0.1:8000` y la documentación interacti
 | `DB_HOST` | Dirección del servidor de base de datos (`127.0.0.1`) |
 | `DB_PORT` | Puerto de MySQL (`3306`) |
 | `DB_NAME` | Nombre de la base de datos (`Votaciones`) |
+| `ADMIN_USER` | Usuario para iniciar sesión en la API (`admin`) |
+| `ADMIN_PASSWORD` | Clave del usuario de la API (`admin`) |
+| `JWT_SECRET` | Secreto con el que se firman los tokens JWT |
+
+## Autenticación (JWT)
+
+Todos los endpoints, excepto `/auth/login`, requieren un token. Usuario por defecto: `admin` / `admin` (configurable en `.env`).
+
+1. Obtener el token:
+   ```bash
+   curl -X POST http://127.0.0.1:8000/auth/login -d "username=admin&password=admin"
+   ```
+   Respuesta:
+   ```json
+   {"access_token": "eyJhbGciOi...", "token_type": "bearer"}
+   ```
+
+2. Usarlo en las peticiones:
+   ```bash
+   curl http://127.0.0.1:8000/voters -H "Authorization: Bearer TU_TOKEN"
+   ```
+
+En Swagger (`/docs`), usa el botón **Authorize** con `admin` y `admin` (deja `client_id` y `client_secret` vacíos).
+El token vence a los 60 minutos. Sin token, o con uno inválido, la API responde `401`.
 
 ## Endpoints
 
 | Método | Ruta | Descripción |
 |---|---|---|
+| POST | `/auth/login` | Iniciar sesión y obtener el token JWT |
 | POST | `/voters` | Registrar un votante |
 | GET | `/voters` | Listar votantes (`skip`, `limit`, `has_voted`) |
 | GET | `/voters/{id}` | Detalle de un votante |
@@ -86,9 +111,16 @@ La API queda disponible en `http://127.0.0.1:8000` y la documentación interacti
 
 ## Ejemplos de uso (curl)
 
+Los ejemplos usan una variable `TOKEN` con el token obtenido al iniciar sesión:
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:8000/auth/login -d "username=admin&password=admin" | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+```
+
 Registrar un votante:
 ```bash
 curl -X POST http://127.0.0.1:8000/voters \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name": "Ana", "email": "ana@correo.com"}'
 ```
@@ -96,6 +128,7 @@ curl -X POST http://127.0.0.1:8000/voters \
 Registrar un candidato:
 ```bash
 curl -X POST http://127.0.0.1:8000/candidates \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name": "Carlos", "party": "Partido Verde"}'
 ```
@@ -103,18 +136,20 @@ curl -X POST http://127.0.0.1:8000/candidates \
 Emitir un voto:
 ```bash
 curl -X POST http://127.0.0.1:8000/votes \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"voter_id": 1, "candidate_id": 1}'
 ```
 
 Listar votantes con paginación y filtro:
 ```bash
-curl "http://127.0.0.1:8000/voters?skip=0&limit=10&has_voted=true"
+curl "http://127.0.0.1:8000/voters?skip=0&limit=10&has_voted=true" \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 Obtener las estadísticas:
 ```bash
-curl http://127.0.0.1:8000/votes/statistics
+curl http://127.0.0.1:8000/votes/statistics -H "Authorization: Bearer $TOKEN"
 ```
 
 Ejemplo de respuesta de las estadísticas:
@@ -139,7 +174,7 @@ Ejemplo de respuesta de las estadísticas:
 
 ![Estadísticas completas](capturas/estadisticas_completas.png)
 
-### Documentación Swagger
+### Documentación Swagger con autenticación
 
 ![Swagger](capturas/swagger.png)
 
@@ -153,15 +188,23 @@ Ejemplo de respuesta de las estadísticas:
 - **Estadísticas:** sin votos, los porcentajes son 0 (no hay división por cero).
 - **Protección de resultados:** no se puede eliminar un votante que ya votó ni un candidato que tiene votos (`409`).
 - **Listados:** paginación con `skip` y `limit`, y filtros por `has_voted` y `party`.
+- **Autenticación:** sin token válido, las rutas protegidas responden `401`.
+
+## Extras opcionales
+
+- Filtrado y paginación en los listados de votantes y candidatos (implementado).
+- Autenticación con JWT (implementada).
 
 ## Supuestos
 
 - La guía no define cómo identificar a una misma persona como votante y candidato. Se asumió la comparación por **nombre**, lo que podría fallar con homónimos.
+- La autenticación usa un único usuario administrador, configurado en el `.env`.
 
 ## Estructura del proyecto
 
 ```
 main.py          Aplicación y registro de rutas
+auth.py          Login y verificación del token JWT
 database.py      Conexión y sesión de SQLAlchemy
 models.py        Modelos (tablas)
 schemas.py       Esquemas de validación (Pydantic)
