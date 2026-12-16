@@ -2,7 +2,7 @@ create table voters (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(50) NOT NULL,
     email VARCHAR(50) NOT NULL UNIQUE,
-    has_voted BOOLEAN NOT NULL DEFAULT FALSE
+    has_voted BOOLEAN NOT NULL DEFAULT FALSE,
 );
 create table candidates (
     id INT AUTO_INCREMENT PRIMARY KEY,

@@ -8,7 +8,6 @@ class voters(Base):
     email = Column(String(50), nullable=False, unique=True)
     has_voted = Column(Boolean, nullable=False, default=False)
 
-
 class candidates(Base):
     __tablename__ = "candidates"
     id= Column(Integer,autoincrement=True, primary_key=True)
@@ -19,5 +18,5 @@ class candidates(Base):
 class votes(Base):
     __tablename__ = "votes"
     id= Column(Integer,autoincrement=True, primary_key=True)
-    voter_id = Column(Integer, ForeignKey("voters.id"), nullable=False, unique=True)
+    voter_id = Column(Integer, ForeignKey("voters.id"), nullable=False)
     candidate_id = Column(Integer, ForeignKey("candidates.id"), nullable=False)

@@ -24,9 +24,6 @@ def emitir_voto(datos: schemas.VoteCreate, db: Session = Depends(get_db)):
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidato no encontrado")
 
-    if voter.has_voted:
-        raise HTTPException(status_code=409, detail="El votante ya emitió su voto")
-
     try:
         voto = models.votes(voter_id=voter.id, candidate_id=candidate.id)
         db.add(voto)
@@ -35,8 +32,7 @@ def emitir_voto(datos: schemas.VoteCreate, db: Session = Depends(get_db)):
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="El votante ya emitió su voto")
-
+        raise HTTPException(status_code=409, detail="error")
     db.refresh(voto)
     return voto
 
