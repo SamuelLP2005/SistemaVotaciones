@@ -1,1 +1,175 @@
-# SistemaVotaciones
+# Sistema de Votaciones - API REST
+
+API RESTful para gestionar votantes, candidatos y votos, con estadísticas de los resultados.
+Desarrollada con **FastAPI**, **SQLAlchemy** y **MySQL**.
+
+## Requisitos
+
+- Python 3.10 o superior
+- MySQL 8 (instalado o con Docker)
+- Git
+
+## Ejecutar el proyecto localmente
+
+1. Clonar el repositorio y entrar a la carpeta:
+   ```bash
+   git clone https://github.com/SamuelLP2005/SistemaVotaciones.git
+   cd SistemaVotaciones
+   ```
+
+2. Crear y activar el entorno virtual:
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate        # En Windows: .venv\Scripts\activate
+   ```
+
+3. Instalar las dependencias:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Levantar MySQL. Con Docker:
+   ```bash
+   docker run --name mysql -e MYSQL_ROOT_PASSWORD=tu_clave -e MYSQL_DATABASE=Votaciones -p 3306:3306 -d mysql:8
+   ```
+   Si ya tienes MySQL instalado, crea la base de datos manualmente:
+   ```sql
+   CREATE DATABASE Votaciones;
+   ```
+
+5. Crear las tablas con el script incluido:
+   ```bash
+   mysql -u root -p Votaciones < Schema.sql
+   ```
+   Con Docker:
+   ```bash
+   docker exec -i mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" Votaciones' < Schema.sql
+   ```
+
+6. Copiar `.env.example` a `.env` y completar los valores con tus datos:
+   ```bash
+   cp .env.example .env
+   ```
+
+7. Iniciar el servidor:
+   ```bash
+   uvicorn main:app --reload
+   ```
+
+La API queda disponible en `http://127.0.0.1:8000` y la documentación interactiva (Swagger) en `http://127.0.0.1:8000/docs`.
+
+## Variables de entorno
+
+| Variable | Descripción |
+|---|---|
+| `DB_USER` | Usuario de MySQL |
+| `DB_PASSWORD` | Clave de MySQL |
+| `DB_HOST` | Dirección del servidor de base de datos (`127.0.0.1`) |
+| `DB_PORT` | Puerto de MySQL (`3306`) |
+| `DB_NAME` | Nombre de la base de datos (`Votaciones`) |
+
+## Endpoints
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/voters` | Registrar un votante |
+| GET | `/voters` | Listar votantes (`skip`, `limit`, `has_voted`) |
+| GET | `/voters/{id}` | Detalle de un votante |
+| DELETE | `/voters/{id}` | Eliminar un votante |
+| POST | `/candidates` | Registrar un candidato |
+| GET | `/candidates` | Listar candidatos (`skip`, `limit`, `party`) |
+| GET | `/candidates/{id}` | Detalle de un candidato |
+| DELETE | `/candidates/{id}` | Eliminar un candidato |
+| POST | `/votes` | Emitir un voto |
+| GET | `/votes` | Listar todos los votos |
+| GET | `/votes/statistics` | Estadísticas de la votación |
+
+## Ejemplos de uso (curl)
+
+Registrar un votante:
+```bash
+curl -X POST http://127.0.0.1:8000/voters \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Ana", "email": "ana@correo.com"}'
+```
+
+Registrar un candidato:
+```bash
+curl -X POST http://127.0.0.1:8000/candidates \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Carlos", "party": "Partido Verde"}'
+```
+
+Emitir un voto:
+```bash
+curl -X POST http://127.0.0.1:8000/votes \
+  -H "Content-Type: application/json" \
+  -d '{"voter_id": 1, "candidate_id": 1}'
+```
+
+Listar votantes con paginación y filtro:
+```bash
+curl "http://127.0.0.1:8000/voters?skip=0&limit=10&has_voted=true"
+```
+
+Obtener las estadísticas:
+```bash
+curl http://127.0.0.1:8000/votes/statistics
+```
+
+Ejemplo de respuesta de las estadísticas:
+```json
+{
+  "total_votes": 3,
+  "total_voters_who_voted": 3,
+  "candidates": [
+    {"candidate_id": 1, "name": "Carlos", "party": "Partido Verde", "votes": 2, "percentage": 66.67},
+    {"candidate_id": 7, "name": "Lucia", "party": "Partido Azul", "votes": 1, "percentage": 33.33}
+  ]
+}
+```
+
+## Capturas
+
+### Estadísticas generadas
+
+![Estadísticas](capturas/estadisticas.png)
+
+### Estadísticas (petición completa)
+
+![Estadísticas completas](capturas/estadisticas_completas.png)
+
+### Documentación Swagger
+
+![Swagger](capturas/swagger.png)
+
+## Reglas y validaciones
+
+- **Correo único:** si ya existe, responde `409`. Si el formato no es válido, responde `422`.
+- **Votante vs. candidato:** un votante no puede ser candidato y viceversa. Como no comparten otro dato, se comparan los **nombres** sin distinguir mayúsculas ni espacios sobrantes (`409`).
+- **Voto único:** se revisa `has_voted` y además `voter_id` es `UNIQUE` en la tabla `votes`, por lo que la base de datos también lo impide (`409`).
+- **Datos válidos:** `voter_id` y `candidate_id` deben existir (`404`).
+- **Integridad:** al votar, en **una sola transacción**, se crea el voto, se marca `has_voted` del votante y se suma 1 al candidato. Si algo falla, no se guarda nada.
+- **Estadísticas:** sin votos, los porcentajes son 0 (no hay división por cero).
+- **Protección de resultados:** no se puede eliminar un votante que ya votó ni un candidato que tiene votos (`409`).
+- **Listados:** paginación con `skip` y `limit`, y filtros por `has_voted` y `party`.
+
+## Supuestos
+
+- La guía no define cómo identificar a una misma persona como votante y candidato. Se asumió la comparación por **nombre**, lo que podría fallar con homónimos.
+
+## Estructura del proyecto
+
+```
+main.py          Aplicación y registro de rutas
+database.py      Conexión y sesión de SQLAlchemy
+models.py        Modelos (tablas)
+schemas.py       Esquemas de validación (Pydantic)
+routers/
+    voters.py
+    candidates.py
+    votes.py
+Schema.sql       Script de creación de tablas
+.env.example     Ejemplo de variables de entorno
+capturas/        Capturas de las estadísticas y de Swagger
+```
