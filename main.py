@@ -1,7 +1,5 @@
 from fastapi import FastAPI
-
+from routers import voters
 app=FastAPI()
 
-@app.get("/saludo")
-def saludar():
-    return {"mensaje": "hola"}
+app.include_router(voters.router)
