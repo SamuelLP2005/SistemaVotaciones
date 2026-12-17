@@ -2,7 +2,7 @@ create table voters (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(50) NOT NULL,
     email VARCHAR(50) NOT NULL UNIQUE,
-    has_voted BOOLEAN NOT NULL DEFAULT FALSE,
+    has_voted BOOLEAN NOT NULL DEFAULT FALSE
 );
 create table candidates (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -12,7 +12,7 @@ create table candidates (
 );
 create table votes(
     id INT AUTO_INCREMENT PRIMARY KEY,
-    voter_id INT NOT NULL UNIQUE,
+    voter_id INT NOT NULL,
     candidate_id INT NOT NULL,
     CONSTRAINT fk_id_voters
         FOREIGN KEY (voter_id) REFERENCES voters(id),
